@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "os-int"
+version = "0.1.0"
+description = "Local voice interview bot: resume + JD -> AI-generated questions -> live voice interview -> graded feedback. Built on osvoice."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "os-int" }]
+keywords = ["interview", "voice", "stt", "tts", "llm", "mlx", "apple-silicon", "ollama"]
+
+dependencies = [
+  # --- osvoice voice pipeline (vendored package) ---
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "typer>=0.12",
+  "httpx>=0.27",
+  "numpy>=1.26",
+  "anyio>=4.4",
+  "ollama>=0.4",
+  "mlx>=0.18",
+  "mlx-lm>=0.18",
+  "parakeet-mlx==0.5.2",
+  "mlx-audio[tts]==0.4.4",
+  "misaki[en]>=0.7",
+  "silero-vad==6.2.1",
+  # --- interview layer ---
+  "python-multipart>=0.0.9",   # FastAPI multipart upload (resume file)
+  "pypdf>=4.0",                # PDF resume extraction
+  "python-docx>=1.1",          # DOCX resume extraction
+  "ddgs>=6.0",                 # keyless web search for coding problems
+  "jsonschema>=4.21",          # validate structured model output
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-asyncio>=0.23",
+  "pytest-cov>=5.0",
+]
+
+[project.scripts]
+osint = "osint.cli:main"
+
+[tool.hatch.build.targets.wheel]
+# Ship both the vendored osvoice pipeline and the interview layer.
+packages = ["osvoice", "osint"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+# Heavy backends (mlx/parakeet/kokoro/ollama) need Apple-Silicon hardware + pulled
+# models, so they are excluded from coverage; the pure-logic interview core and
+# the osvoice pure layers are what we hold to the 80% bar.
+source = ["osint", "osvoice"]
+omit = [
+  "osvoice/providers/*",
+  "osint/llm/*",
+  "osint/server/*",
+  "osint/cli.py",
+]

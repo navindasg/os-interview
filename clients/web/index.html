@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>os-int — voice interview</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font: 15px/1.55 system-ui, -apple-system, sans-serif;
+      background: #0e1116; color: #e6e9ee; padding: 24px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    h1 .sub { color: #6b7280; font-weight: 400; font-size: 14px; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: #8a94a6; margin: 0 0 10px; }
+    label { display: block; font-size: 13px; color: #aeb6c2; margin: 14px 0 6px; }
+    input[type=file], textarea {
+      width: 100%; font: inherit; color: #e6e9ee; background: #161b22;
+      border: 1px solid #2a313c; border-radius: 8px; padding: 10px;
+    }
+    textarea { resize: vertical; }
+    button {
+      font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid #3a4150;
+      background: #1c2027; color: #e6e9ee; cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #262c36; }
+    button:disabled { opacity: .45; cursor: default; }
+    button.primary { background: #2563eb; border-color: #2563eb; }
+    button.primary:hover:not(:disabled) { background: #1d4ed8; }
+    button.danger { border-color: #b4232a; color: #ffb4b4; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+    .panel { background: #141922; border: 1px solid #232b36; border-radius: 12px; padding: 16px; margin: 14px 0; }
+    .status { font-size: 13px; color: #98a2b3; min-height: 1.3em; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #4b5563; }
+    .dot.on { background: #22c55e; } .dot.speaking { background: #f59e0b; }
+
+    /* questions */
+    #q-count { font-size: 12px; color: #8a94a6; margin-bottom: 8px; }
+    ol#questions { list-style: none; margin: 0; padding: 0; }
+    ol#questions .q { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid #1d242e; }
+    .q-focus { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280;
+      border: 1px solid #2a313c; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+    .q-text { color: #c7cdd6; }
+    .q.done .q-text { color: #5d6675; text-decoration: line-through; }
+    .q.current .q-text { color: #ffffff; font-weight: 600; }
+    .q.current .q-focus { border-color: #2563eb; color: #93b4ff; }
+
+    /* transcript */
+    #transcript-log { max-height: 240px; overflow-y: auto; }
+    .line { padding: 4px 0; }
+    .line .who { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; margin-right: 6px; }
+    .line.you { color: #e6e9ee; } .line.bot { color: #b9d3ff; }
+    #partial { color: #8a94a6; font-style: italic; min-height: 1.3em; }
+
+    /* results */
+    #overall { font-size: 40px; font-weight: 700; }
+    .dim { display: grid; grid-template-columns: 130px 1fr 46px; gap: 8px 10px; align-items: center; margin: 8px 0; }
+    .dim-name { text-transform: capitalize; color: #c7cdd6; font-size: 13px; }
+    .dim-note { grid-column: 1 / -1; font-size: 12px; color: #8a94a6; margin: -2px 0 4px; }
+    .bar { background: #232b36; border-radius: 6px; height: 8px; overflow: hidden; }
+    .fill { display: block; height: 100%; background: #2563eb; }
+    .dim-score { font-size: 12px; color: #aeb6c2; text-align: right; }
+    ul.tight { margin: 6px 0; padding-left: 18px; } ul.tight li { margin: 3px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>os-int <span class="sub">— local voice interview</span></h1>
+
+    <!-- ===== Upload ===== -->
+    <section id="view-upload">
+      <div class="panel">
+        <h2>Set up your interview</h2>
+        <label for="resume">Resume (PDF, DOCX, or TXT)</label>
+        <input type="file" id="resume" accept=".pdf,.docx,.txt,.md" />
+        <label for="jd">Job description</label>
+        <textarea id="jd" rows="6" placeholder="Paste the role's job description…"></textarea>
+        <label for="notes">Notes for the interviewer (optional)</label>
+        <textarea id="notes" rows="3" placeholder="e.g. focus on system design; candidate is switching from frontend…"></textarea>
+        <div class="row">
+          <button id="startBtn" class="primary">Start interview</button>
+          <span id="upload-status" class="status"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Interview ===== -->
+    <section id="view-interview" hidden>
+      <div class="panel">
+        <h2>Questions</h2>
+        <div id="q-count"></div>
+        <ol id="questions"></ol>
+      </div>
+      <div class="panel">
+        <h2>Conversation <span class="dot" id="spkDot"></span></h2>
+        <div id="transcript-log"></div>
+        <div id="partial">&nbsp;</div>
+      </div>
+      <div class="row">
+        <button id="talkBtn">Hold to talk (space)</button>
+        <button id="interruptBtn">Interrupt</button>
+        <button id="endBtn" class="danger">End interview</button>
+        <span class="dot" id="micDot"></span>
+        <span id="iv-status" class="status">idle</span>
+      </div>
+    </section>
+
+    <!-- ===== Results ===== -->
+    <section id="view-results" hidden>
+      <div class="panel">
+        <h2>Your result</h2>
+        <div id="results-status" class="status"></div>
+        <div id="overall"></div>
+        <p id="grade-summary"></p>
+      </div>
+      <div class="panel">
+        <h2>By dimension</h2>
+        <div id="dimensions"></div>
+      </div>
+      <div class="panel">
+        <h2>Strengths</h2>
+        <ul id="strengths" class="tight"></ul>
+        <h2 style="margin-top:14px">Areas to improve</h2>
+        <ul id="weaknesses" class="tight"></ul>
+        <p id="grade-notes" class="status"></p>
+      </div>
+      <div class="row">
+        <button id="restartBtn" class="primary">New interview</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
