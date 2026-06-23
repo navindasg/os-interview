@@ -26,3 +26,6 @@ htmlcov/
 
 # Scratch audio
 *.wav
+
+# Local working state (not for the repo)
+state.md
